@@ -1,6 +1,6 @@
 # Compose Profile Characteristics
 
-The following [Profile](https://docs.margo.org/specification/margo-management-interface/) characteristics are applicable for workload targets supporting the Compose deployment technology. Workload targets supporting the Compose deployment technology MUST report the applicable characteristics as defined below in the profile.
+The following [Profile](https://docs.margo.org/specification/margo-management-interface/profiles) characteristics are applicable for workload targets supporting the Compose deployment technology. Workload targets supporting the Compose deployment technology MUST report the applicable characteristics as defined below in the profile.
 
 ## Compose Deployment Technology Support
 
