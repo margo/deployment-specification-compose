@@ -9,6 +9,10 @@ The following defines how certain properties in the Application Description file
 - The `component.properties.wait` property: if `wait` is set to `true` for a Compose component, the device MUST wait until all containers in the Compose project reach **running** state before reporting the deployment as successful. This is equivalent to `docker compose up` or `podman-compose up` completing synchronously without `--detach`. If any container exits with a non-zero exit code during startup, the deployment MUST be reported as failed immediately. If health checks are defined in `compose.yaml`, implementations SHOULD additionally wait for all containers to reach **healthy** state before reporting success.
 - The `parameter.targets[].pointer` MUST be the environment variable name the Compose files expect to use.
 
+Before invoking the Compose deployment provider for an installation or update, the WFM Client MUST resolve device-sourced parameters according to the core [Application Description](https://docs.margo.org/specification/applications/application-description) and [Desired State](https://docs.margo.org/specification/margo-management-interface/desired-state) specifications. For each resolved parameter, the client MUST supply its concrete value using the environment-variable name in the target `pointer`, for the specified component. The client MUST NOT supply a `valueFrom` reference itself as an environment-variable value.
+
+When an optional device key is missing and has no fallback, the client MUST NOT inject that parameter or reuse its previous value. When a required device key is missing and has no fallback, or when the source returns an invalid value or an unexpected type, the client MUST report the deployment as failed before invoking Compose. An explicitly resolved empty value is not a missing value.
+
 ## Example Application Description
 
 ```yaml
@@ -82,6 +86,14 @@ deploymentProfiles:
                   operator: In
                   values: ["ethernet", "bluetooth"]
 parameters:
+  appHostname:
+    valueFrom:
+      device:
+        key: margo.cluster.hostname
+        required: false
+    targets:
+      - pointer: APP_HOSTNAME
+        components: ["digitron-orchestrator-docker"]
   idpName:
     value: "test"
     targets:
@@ -184,3 +196,19 @@ configuration:
       minLength: 5
       allowEmpty: true
 ```
+
+### Device-sourced parameter example
+
+The `appHostname` parameter above can be consumed by a Compose file:
+
+```yaml
+services:
+  app:
+    image: example.com/digitron-orchestrator:1.0.0
+    environment:
+      APP_HOSTNAME: ${APP_HOSTNAME-localhost}
+```
+
+If the target resolves `margo.cluster.hostname` to `edge01.plant-a.example.com`, an implementation can supply `APP_HOSTNAME=edge01.plant-a.example.com` through an environment file. If the optional key is missing and has no fallback, the client does not supply the variable and the expression uses `localhost`. The `-` form preserves an explicitly supplied empty string; `:-` would also replace it.
+
+Omitting a variable from an environment file alone does not ensure it is absent from Compose's interpolation environment: inherited variables or other environment files may still supply it. The implementation MUST prevent stale or unrelated values from being substituted for an omitted parameter. If an application references an optional parameter, its Compose file MUST define the intended behavior for an unset variable. Without a default, Compose may substitute an empty string; applications that cannot tolerate this should use a required parameter instead.
